@@ -23,8 +23,9 @@ from .const import (
 
 LOGGER = logging.getLogger(__name__)
 
-# Setup is config-entry only; async_setup_entry seeds hass.data itself.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type FiConfigEntry = ConfigEntry[FiDataUpdateCoordinator]
 
 # Fi's gateway 502s in bursts of 10-40 seconds. Blanking every entity for that
 # long is worse than holding values the collar itself only revises once a
@@ -32,7 +33,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 STALE_GRACE = timedelta(minutes=2)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: FiConfigEntry) -> bool:
     # Fi authenticates with a cookie, so this entry gets its own jar rather
     # than sharing Home Assistant's pooled session.
     session = async_create_clientsession(hass)
@@ -49,15 +50,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # flow actually takes effect (upstream only ever read entry.data).
     polling_rate = entry.options.get(CONF_POLLING_RATE, entry.data.get(CONF_POLLING_RATE, DEFAULT_POLLING_RATE))
 
-    coordinator = FiDataUpdateCoordinator(hass, client, int(polling_rate))
+    coordinator = FiDataUpdateCoordinator(hass, entry, client, int(polling_rate))
     await coordinator.async_config_entry_first_refresh()
 
     for pet in coordinator.data.pets:
         if pet.device is None:
             LOGGER.warning("Skipping pet %s: no collar paired", pet.name)
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
@@ -66,30 +66,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def async_reload_entry(hass: HomeAssistant, entry: FiConfigEntry) -> None:
     """Reload the entry so a changed polling rate takes effect immediately."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: FiConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 class FiDataUpdateCoordinator(DataUpdateCoordinator[FiData]):
     """Refreshes every pet and base on the configured interval."""
 
-    def __init__(self, hass: HomeAssistant, client: FiClient, polling_rate: int) -> None:
+    config_entry: FiConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: FiConfigEntry, client: FiClient, polling_rate: int) -> None:
         self.client = client
         self._last_success: datetime | None = None
         super().__init__(
             hass,
             LOGGER,
             name=DOMAIN,
+            config_entry=entry,
             update_interval=timedelta(seconds=polling_rate),
         )
 

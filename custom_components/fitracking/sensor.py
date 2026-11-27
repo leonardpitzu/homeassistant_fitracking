@@ -6,15 +6,17 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfTime
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.icon import icon_for_battery_level
 
+from . import FiConfigEntry
 from .api import DAY_MINUTES, PHASE_NO_DATA, PHASES
 from .const import (
     BEHAVIOR_META,
     CONNECTION_ICONS,
     CONNECTION_OFFLINE,
     CONNECTION_STATES,
-    DOMAIN,
     SENSOR_STATS_BY_TIME,
     SENSOR_STATS_BY_TYPE,
 )
@@ -100,9 +102,13 @@ GENERIC_SENSORS = {
 }
 
 
-async def async_setup_entry(hass, config_entry, async_add_devices):
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: FiConfigEntry,
+    async_add_devices: AddConfigEntryEntitiesCallback,
+) -> None:
     """Add sensors for passed config_entry in HA."""
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
 
     new_devices = []
     for pet in collared_pets(coordinator):

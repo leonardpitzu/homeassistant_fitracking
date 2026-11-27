@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.const import EVENT_STATE_CHANGED
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 
 from custom_components.fitracking import STALE_GRACE
 from custom_components.fitracking.api.exceptions import FiConnectionError
@@ -77,7 +77,23 @@ async def test_entry_unloads_cleanly(hass, mock_client):
     entry = await _setup(hass)
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
-    assert DOMAIN not in hass.data or entry.entry_id not in hass.data[DOMAIN]
+    assert entry.state is entry.state.NOT_LOADED
+
+
+async def test_a_dropped_collar_reads_unknown_not_off(hass, mock_client):
+    """A refresh without the collar must not report it as not charging or dark."""
+    entry = await _setup(hass)
+    assert hass.states.get("binary_sensor.rex_collar_battery_charging").state == "off"
+    assert hass.states.get("light.rex_collar_light").state == "off"
+
+    dropped = _fi_data()
+    dropped.pets[0].device = None
+    mock_client.async_get_data.return_value = dropped
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("binary_sensor.rex_collar_battery_charging").state == "unknown"
+    assert hass.states.get("light.rex_collar_light").state == "unknown"
 
 
 @pytest.mark.parametrize(
@@ -127,7 +143,7 @@ async def test_tracker_reports_position(hass, mock_client):
 async def test_an_unchanged_fix_is_not_written_again(hass, mock_client):
     """TrackerEntity forces every write; a repeated fix must not become a row."""
     entry = await _setup(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     before = hass.states.get("device_tracker.rex_tracker")
     # A repeat mutates last_reported on the very same State object.
     reported_before = before.last_reported
@@ -145,7 +161,7 @@ async def test_an_unchanged_fix_is_not_written_again(hass, mock_client):
 async def test_a_new_fix_is_written_without_resetting_last_changed(hass, mock_client):
     """Same zone, new position: a row for the move, but not a fresh last_changed."""
     entry = await _setup(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     before = hass.states.get("device_tracker.rex_tracker")
     events = async_capture_events(hass, EVENT_STATE_CHANGED)
 
@@ -165,7 +181,7 @@ async def test_a_new_fix_is_written_without_resetting_last_changed(hass, mock_cl
 async def test_a_brief_outage_keeps_the_last_good_state(hass, mock_client):
     """Fi's gateway 502s for tens of seconds; entities should ride that out."""
     entry = await _setup(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     mock_client.async_get_data.side_effect = FiConnectionError("Fi returned HTTP 502")
     await coordinator.async_refresh()
@@ -178,7 +194,7 @@ async def test_a_brief_outage_keeps_the_last_good_state(hass, mock_client):
 async def test_a_sustained_outage_still_goes_unavailable(hass, mock_client):
     """The grace is a window, not a mute button."""
     entry = await _setup(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     coordinator._last_success -= STALE_GRACE
 
     mock_client.async_get_data.side_effect = FiConnectionError("Fi returned HTTP 502")

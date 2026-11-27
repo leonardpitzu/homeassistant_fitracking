@@ -3,9 +3,11 @@
 import math
 
 from homeassistant.components.light import ColorMode, LightEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from . import FiConfigEntry
 from .entity import FiPetEntity, collared_pets
 
 # Fi's white; used when the collar reports no palette to match against.
@@ -23,9 +25,13 @@ def find_closest_color_code(target_color, color_list: dict[int, tuple[int, int, 
     return min(color_list, key=lambda code: math.dist(target_color, color_list[code]), default=DEFAULT_COLOR_CODE)
 
 
-async def async_setup_entry(hass, config_entry, async_add_devices):
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: FiConfigEntry,
+    async_add_devices: AddConfigEntryEntitiesCallback,
+) -> None:
     """Add lights for passed config_entry in HA."""
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
 
     async_add_devices(FiPetLight(coordinator, pet) for pet in collared_pets(coordinator))
 
@@ -51,8 +57,11 @@ class FiPetLight(FiPetEntity, LightEntity):
         return {color.code: hex_to_rgb(color.hex_code) for color in device.available_led_colors}
 
     @property
-    def is_on(self):
-        return bool(self.device and self.device.led_on(dt_util.utcnow()))
+    def is_on(self) -> bool | None:
+        # No collar in this refresh: unknown, not "off".
+        if self.device is None:
+            return None
+        return self.device.led_on(dt_util.utcnow())
 
     @property
     def rgb_color(self):

@@ -1,17 +1,23 @@
 """Lost-mode switch for the Fi collar."""
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
+from . import FiConfigEntry
 from .entity import FiPetEntity, collared_pets
 
 SAFE = "Safe"
 LOST = "Lost"
 
 
-async def async_setup_entry(hass, config_entry, async_add_devices):
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: FiConfigEntry,
+    async_add_devices: AddConfigEntryEntitiesCallback,
+) -> None:
     """Add selects for passed config_entry in HA."""
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
 
     async_add_devices(FiLostMode(coordinator, pet) for pet in collared_pets(coordinator))
 
