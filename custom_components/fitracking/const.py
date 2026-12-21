@@ -8,6 +8,9 @@ DEFAULT_POLLING_RATE = "30"
 CONF_POLLING_RATE = "polling"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
+# Not the login email: Home Assistant quotes the entry title in its setup and
+# sign-in warnings, and logs end up attached to bug reports.
+ENTRY_TITLE = "Fi Tracking"
 SENSOR_STATS_BY_TIME = list(PERIODS)
 SENSOR_STATS_BY_TYPE = ["STEPS", "DISTANCE", "SLEEP", "NAP", "GOAL", "ACTIVE"]
 

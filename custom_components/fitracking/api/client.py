@@ -11,7 +11,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
-from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
+from aiohttp import ClientError, ClientResponse, ClientResponseError, ClientSession, ClientTimeout
 
 from . import queries
 from .exceptions import FiAuthError, FiConnectionError, FiTransientError
@@ -49,7 +49,11 @@ class FiClient:
                     data={"email": self._email, "password": self._password},
                     timeout=TIMEOUT,
                 ) as response:
-                    payload = await response.json(content_type=None)
+                    # A gateway failure answers with an HTML page; the status
+                    # says more than parsing it would.
+                    if response.status >= 500:
+                        raise FiConnectionError(f"Fi login failed: HTTP {response.status}")
+                    payload = await _async_json(response)
                     if response.status in (400, 401, 403):
                         raise FiAuthError(_login_error(payload) or "Fi rejected the credentials")
                     response.raise_for_status()
@@ -58,6 +62,8 @@ class FiClient:
             except (ClientError, TimeoutError) as err:
                 raise FiConnectionError(f"Could not reach Fi: {err}") from err
 
+            if not isinstance(payload, dict):
+                raise FiConnectionError("Fi returned a malformed response")
             if error := _login_error(payload):
                 raise FiAuthError(error)
             # Fi answers 200 with no userId when it has not actually signed in.
@@ -93,7 +99,7 @@ class FiClient:
                 if response.status >= 500:
                     raise FiConnectionError(f"Fi returned HTTP {response.status}")
                 # Apollo reports validation errors as HTTP 400 with a usable body.
-                payload = await response.json(content_type=None)
+                payload = await _async_json(response)
         except (ClientError, TimeoutError) as err:
             raise FiConnectionError(f"Could not reach Fi: {err}") from err
 
@@ -141,10 +147,11 @@ class FiClient:
             *(self._async_pet_detail(pet, midnight, nights) for pet in pets),
             return_exceptions=True,
         )
-        for pet, result in zip(pets, results, strict=True):
+        for result in results:
             if isinstance(result, Exception):
                 # The pet keeps whatever the last good refresh gave it.
-                LOGGER.warning("Could not refresh pet %s: %s", pet.name, result)
+                # No pet name: logs end up attached to bug reports.
+                LOGGER.warning("Could not refresh a pet: %s", result)
         return FiData(pets=pets, bases=bases)
 
     async def _async_pet_detail(self, pet: Pet, midnight: datetime, nights: dict[str, str]) -> None:
@@ -192,6 +199,16 @@ def _boundary_eves(pet: Pet, midnight: datetime) -> dict[str, str]:
 
 def _fi_date(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+async def _async_json(response: ClientResponse) -> object:
+    """The body as JSON. An HTML page in its place (a gateway or CDN error) is
+    a failed request, so setup retries and the stale grace covers it, rather
+    than a JSONDecodeError nothing upstream expects."""
+    try:
+        return await response.json(content_type=None)
+    except ValueError as err:
+        raise FiConnectionError("Fi returned a malformed response") from err
 
 
 def _login_error(payload: object) -> str | None:

@@ -10,7 +10,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 from custom_components.fitracking import STALE_GRACE
 from custom_components.fitracking.api.exceptions import FiConnectionError
 from custom_components.fitracking.api.models import Base, Device, FiData, LedColor, Pet, Stats
-from custom_components.fitracking.const import DOMAIN
+from custom_components.fitracking.const import DOMAIN, ENTRY_TITLE
 
 ENTRY_DATA = {"username": "me@example.com", "password": "secret", "polling": "10"}
 
@@ -71,6 +71,32 @@ async def test_entry_sets_up(hass, mock_client):
     entry = await _setup(hass)
     assert entry.state is entry.state.LOADED
     assert mock_client.async_login.await_count == 1
+
+
+async def test_an_unreachable_fi_at_setup_retries(hass, mock_client):
+    mock_client.async_login.side_effect = FiConnectionError("Fi returned a malformed response")
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is entry.state.SETUP_RETRY
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        (" Me@Example.com ", ENTRY_TITLE),  # titled with its email before 2.13.1
+        ("Dog collar", "Dog collar"),  # chosen by the user
+    ],
+)
+async def test_an_email_title_is_replaced_before_signing_in(hass, mock_client, title, expected):
+    seen_at_login = []
+    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, title=title)
+    mock_client.async_login.side_effect = lambda: seen_at_login.append(entry.title)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.title == expected
+    assert seen_at_login == [expected]
 
 
 async def test_entry_unloads_cleanly(hass, mock_client):

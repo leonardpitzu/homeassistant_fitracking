@@ -1,6 +1,6 @@
 [project]
 name = "homeassistant_fitracking"
-version = "2.13.0"
+version = "2.13.1"
 description = "Home Assistant custom integration for Fi smart GPS dog collars"
 requires-python = ">=3.14"
 

@@ -17,6 +17,7 @@ from .const import (
     CONF_USERNAME,
     DEFAULT_POLLING_RATE,
     DOMAIN,
+    ENTRY_TITLE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ async def validate_input(hass: core.HomeAssistant, data: dict) -> dict[str, str]
     """Check the polling rate and prove the credentials work."""
     _check_polling(data[CONF_POLLING_RATE])
     await _async_check_credentials(hass, data[CONF_USERNAME], data[CONF_PASSWORD])
-    return {"title": data[CONF_USERNAME]}
+    return {"title": ENTRY_TITLE}
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):

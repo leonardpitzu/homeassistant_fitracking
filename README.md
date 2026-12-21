@@ -2,9 +2,9 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
-A custom [Home Assistant](https://www.home-assistant.io/) integration for [Fi](https://fitracking.com/) smart GPS dog collars — live location, activity and rest tracking, collar light control and Lost Dog mode.
+A custom [Home Assistant](https://www.home-assistant.io/) integration for [Fi](https://fitracking.com/) smart GPS dog collars - live location, activity and rest tracking, collar light control and Lost Dog mode.
 
-> Personal fork of [sbabcock23/hass-tryfi](https://github.com/sbabcock23/hass-tryfi), renamed to follow Fi's rebrand from `tryfi.com` to `fitracking.com`. It no longer depends on `pytryfi` — the API client is built in. See [Differences from upstream](#differences-from-upstream).
+> Personal fork of [sbabcock23/hass-tryfi](https://github.com/sbabcock23/hass-tryfi), renamed to follow Fi's rebrand from `tryfi.com` to `fitracking.com`. It no longer depends on `pytryfi` - the API client is built in. See [Differences from upstream](#differences-from-upstream).
 
 ## Features
 
@@ -24,18 +24,18 @@ Activity and rest statistics are created for every combination of period (`daily
 
 | Metric | Unit | Device class | State class |
 |---|---|---|---|
-| Steps | `steps` | – | `total` |
+| Steps | `steps` | - | `total` |
 | Distance | `km` | `distance` | `total` |
 | Sleep | `min` | `duration` | `total` |
 | Nap | `min` | `duration` | `total` |
 | Active | `min` | `duration` | `total` |
-| Goal | `steps` | – | `measurement` |
+| Goal | `steps` | - | `measurement` |
 
-The totals reset at the start of their period, and each carries that start —
-Fi's own, read with every refresh — as `last_reset`, so Home Assistant sees a
+The totals reset at the start of their period, and each carries that start -
+Fi's own, read with every refresh - as `last_reset`, so Home Assistant sees a
 new day, week or month for what it is. None of them are `total_increasing`:
 Fi also revises them downward after first reporting them, and Home Assistant's
-10% reset tolerance is relative — so a 30 m correction to a 50 m morning walk
+10% reset tolerance is relative - so a 30 m correction to a 50 m morning walk
 would read as a counter reset and add a phantom cycle to the sum. `Goal` is a
 target, not a total, and stays `measurement`.
 
@@ -66,7 +66,7 @@ period, and `Weekly Sleep` would read `0` until the next evening. The
 integration adds the missing part back: the stretch of that one night from the
 period's start to the night's end, both taken from Fi's own overnight summary
 and never more than Fi's total for the night. While that night is still running
-and Fi has given it no end yet, Fi's daily sleep stands in for it — it is the
+and Fi has given it no end yet, Fi's daily sleep stands in for it - it is the
 same night, clipped at the same midnight. Nothing else is added to or taken
 from Fi's totals.
 
@@ -78,8 +78,8 @@ changes how calendars are displayed.
 
 Two small differences remain and are Fi's own. The added stretch runs from the
 period's start to the night's end, so a stir inside it counts as sleep. And Fi
-does not always file a rest the same way in its daily and its weekly total — a
-doze straight after getting up can be sleep in one and a nap in the other — so
+does not always file a rest the same way in its daily and its weekly total - a
+doze straight after getting up can be sleep in one and a nap in the other - so
 the daily figures of a week do not add up exactly to the weekly one.
 
 So a `0` is a real `0`, and every period answers the same question the app does:
@@ -89,7 +89,7 @@ Two sensors cover what a calendar period cannot say on its own:
 
 | Sensor | Meaning |
 |---|---|
-| `Last Night Sleep` | The night as one unbroken session, uncut by midnight — Fi's settled overnight total. Keyed by the evening the night began, so the integration asks Fi for both candidate evenings and reports the most recent one that has finished. `unknown` only when neither has, with `sleep_start` / `sleep_end` attributes. All three values are Fi's own, unaltered. |
+| `Last Night Sleep` | The night as one unbroken session, uncut by midnight - Fi's settled overnight total. Keyed by the evening the night began, so the integration asks Fi for both candidate evenings and reports the most recent one that has finished. `unknown` only when neither has, with `sleep_start` / `sleep_end` attributes. All three values are Fi's own, unaltered. |
 | `Resting Since` | Timestamp Fi's current `OngoingRest` began, or `unknown` while the pet is on a walk. Fi means "settled at a place" here, not "asleep", so this keeps running after the pet wakes up. |
 
 From midnight until the pet wakes, Fi reports the night in progress as if it were
@@ -100,11 +100,11 @@ sensor keeps the night before. On waking, Fi trims the end back by a few seconds
 and never moves it again, so the switch happens about a quarter of an hour after
 the pet gets up, and it shows Fi's final figures.
 
-The end also stands still when the collar cannot upload — out of range, switched
-off, flat, or back but not yet synced — and that is not the pet getting up. Fi
+The end also stands still when the collar cannot upload - out of range, switched
+off, flat, or back but not yet synced - and that is not the pet getting up. Fi
 tells the two apart on its own rest bar: while the collar is quiet it keeps
 drawing rest up to the present, and once the pet is up the bar shows something
-other than rest after the night's end — awake, active, or the collar taken off.
+other than rest after the night's end - awake, active, or the collar taken off.
 So a night also needs that before it counts as finished. Only today's bar is
 read: when the collar went quiet before midnight, the minutes from its end to
 midnight are on yesterday's bar and are not the pet being up. Fi pads the last
@@ -114,18 +114,18 @@ keeps the night running. Nothing is remembered between polls, so
 a restart changes nothing, and an answer from Fi without the rest bar falls back
 to the end alone.
 
-### Day Phase — the whole day as 1440 minutes
+### Day Phase - the whole day as 1440 minutes
 
 Totals say how much; they do not say *when*. Fi also exposes the two bars its app
-draws on the health page — rest and activity, placed against the local day — and
+draws on the health page - rest and activity, placed against the local day - and
 the `Day Phase` sensor turns them into one timeline where **every minute of the
 day carries exactly one phase**, so the six always add up to 1440.
 
 | Phase | Meaning |
 |---|---|
-| `night_sleep` | Rest belonging to a night rather than to the day — last night's tail after midnight, and the next night once Fi has started it |
+| `night_sleep` | Rest belonging to a night rather than to the day - last night's tail after midnight, and the next night once Fi has started it |
 | `day_sleep` | Any other rest |
-| `active` | Fi judged the pet active — walks and everything else |
+| `active` | Fi judged the pet active - walks and everything else |
 | `idle` | Reporting, but neither resting nor active. Usually empty: Fi pads every activity event to ~12 minutes, which swallows the short gaps between rests |
 | `offline` | Collar off or charging; nothing is knowable here |
 | `no_data` | The part of the day Fi has not reported on yet |
@@ -150,11 +150,11 @@ the live state, which always carries it; the recorder keeps only the phase, not
 a fresh copy of `segments`, `totals` and `reported_minutes` every minute.
 
 Fi stretches any event shorter than its minimum render width to that width, so
-short slices — the three-minute `active` stubs either side of a long rest — are
+short slices - the three-minute `active` stubs either side of a long rest - are
 placements, not measurements. The bar mirrors what the Fi app draws; the `Active`
 stat sensor carries Fi's own figure. The same stretching reaches past the present
-— an ongoing rest can come back padded up to ~12 minutes into the future, and Fi
-alternates padded and unpadded answers within seconds — so the bar stops at the
+- an ongoing rest can come back padded up to ~12 minutes into the future, and Fi
+alternates padded and unpadded answers within seconds - so the bar stops at the
 present: anything later is `no_data`. The newest minute also waits for the rest
 bar: Fi moves the activity bar on to a new minute about ten seconds earlier, which
 would otherwise show a rest still running as a one-minute stir. A pet that really
@@ -169,7 +169,7 @@ the pet is still *in* that night: Fi answers `Unavailable`, keeps moving
 Sleep` above). The evening one comes from Fi's overnight summary for today's
 date, which is `Unavailable` until Fi starts the night and then carries the
 start Fi gave it. Fi does that once a rest reaching past 20:00 has gone on for
-about an hour, and backdates the night to when the pet lay down — never earlier
+about an hour, and backdates the night to when the pet lay down - never earlier
 than 20:00. Until then the evening rest is `day_sleep`, as Fi counts it; once
 Fi starts the night the state turns `night_sleep` and the bar redraws from the
 backdated start. `Daily Nap` drops and `Daily Sleep` rises by the same minutes
@@ -181,7 +181,7 @@ then as `day_sleep`. Until then Fi may still carry the night on over it, as it
 does over a stir, and its answers cannot tell the two apart any sooner: a stir
 differs from a nap only in Fi moving the end one poll after redrawing the bar.
 
-Because every statistic carries a state class, they are recorded as **long-term statistics** and can be charted over months. For a per-day view, chart the daily `change` — what the total gained that day, which for a daily total is the day's figure:
+Because every statistic carries a state class, they are recorded as **long-term statistics** and can be charted over months. For a per-day view, chart the daily `change` - what the total gained that day, which for a daily total is the day's figure:
 
 ```yaml
 type: statistics-graph
@@ -231,7 +231,7 @@ Collar battery charging state, with the `battery_charging` device class.
 
 ### Light
 
-The collar LED is exposed as a `light` entity. Fi supports a fixed palette — red, green, blue, light blue, purple, yellow and white — and the closest match to the requested colour is used.
+The collar LED is exposed as a `light` entity. Fi supports a fixed palette - red, green, blue, light blue, purple, yellow and white - and the closest match to the requested colour is used.
 
 ### Select
 
@@ -265,11 +265,20 @@ The polling rate can be changed later from the integration's **Configure** dialo
 Fi's gateway answers `502` in short bursts, so a request that fails on a
 retryable status is tried twice more, half a second and then two seconds later,
 before the refresh is called a failure. A pet whose detail request fails anyway
-keeps the values from its last good refresh rather than blanking them — a failed
+keeps the values from its last good refresh rather than blanking them - a failed
 fetch is not the same thing as Fi reporting nothing, and only the latter should
 read `unknown`.
 
-An active Fi membership is required — the collar reports nothing without one.
+An HTML error page in place of Fi's JSON (a gateway or CDN error) counts as a
+connection failure too: at startup the entry retries setup on its own instead of
+staying failed until a manual reload.
+
+The entry is titled `Fi Tracking`, not with the account's e-mail address, because
+Home Assistant quotes the title in its setup and sign-in warnings. An entry from
+before 2.13.1 that is still titled with its e-mail is renamed on its next setup; a
+title you chose yourself is kept.
+
+An active Fi membership is required - the collar reports nothing without one.
 
 ## Dashboard
 
@@ -405,7 +414,7 @@ series:
 Two of those series draw nothing. `in_chart: false` with `in_header: true` makes
 Fi's own Sleep and Nap totals ride along as the card's header values, which is
 where the day's numbers belong once the bar itself shows the placement. The
-phase series are pushed out of the header for the same reason — they all carry
+phase series are pushed out of the header for the same reason - they all carry
 the same enum state, so `in_header: false` keeps the header two values wide and
 `legend_value: false` stops the legend reading `Night sleep: n/a`.
 
@@ -551,12 +560,12 @@ consecutive events do not join up. `stroke_width` sets how thick the tick is,
 and `± 0.34` how tall.
 
 Every series starts with one `null` point at the start of the day. It draws
-nothing, but without it a day with no events yet — every night from midnight
-until the first one — leaves all five series empty, and apexcharts-card shows its
+nothing, but without it a day with no events yet - every night from midnight
+until the first one - leaves all five series empty, and apexcharts-card shows its
 no-data text, `Loading...`, in place of the chart for as long as that lasts.
 
-The lanes sit on integers 1–5, so the axis runs `0` to `6` with `tickAmount: 6`
-to land a tick — and therefore a label — on each lane centre instead of on the
+The lanes sit on integers 1-5, so the axis runs `0` to `6` with `tickAmount: 6`
+to land a tick - and therefore a label - on each lane centre instead of on the
 boundary between two. ApexCharts draws gridlines at those same ticks, which
 would then run straight through the strokes, so `grid.yaxis.lines` is off and
 the separators are `annotations` at the half values. Labels and separators are
@@ -687,7 +696,7 @@ the slot at a time, coloured by the state rather than by the action.
 
 `select.select_option` with an explicit `option` is deliberate: `select_next`
 would toggle, but then a tap can set either value and the confirmation would
-have to guard both directions — including the harmless one. Splitting it means
+have to guard both directions - including the harmless one. Splitting it means
 arming asks first, disarming does not, and the card is red only while the collar
 really is in Lost Dog mode.
 
@@ -703,10 +712,10 @@ no use on a dashboard, so the sensor is an enum with proper states:
 
 | State | Shows as | Meaning |
 |---|---|---|
-| `base` | Fi Base | In Bluetooth range of a Fi Base — lowest power |
+| `base` | Fi Base | In Bluetooth range of a Fi Base - lowest power |
 | `phone` | With you | In Bluetooth range of a phone running the Fi app |
 | `wifi` | Wi-Fi | On a known Wi-Fi network |
-| `cellular` | Cellular | Reporting over LTE-M, GPS active — highest power |
+| `cellular` | Cellular | Reporting over LTE-M, GPS active - highest power |
 | `offline` | Offline | Out of reach, or on a transport Fi has not named before |
 
 A collar sitting on `cellular` while at home usually means the Base is out of
@@ -722,7 +731,9 @@ Bluetooth range.
 | Absent data reads `unknown` | `setRestStats` zeroed sleep and nap *before* parsing and swallowed failures, so "Fi sent nothing" was indistinguishable from "the pet slept nothing" ([hass-tryfi#89](https://github.com/sbabcock23/hass-tryfi/issues/89)) |
 | Session re-authentication | Nothing ever logged back in once Fi expired the session, which needed a manual reload ([hass-tryfi#91](https://github.com/sbabcock23/hass-tryfi/issues/91)) |
 | Reauth flow | Bad credentials now prompt for a new password instead of failing setup |
-| Account email no longer polled | The device fragment pulled `UserDetails` — email, phone — into every refresh |
+| Account email no longer polled | The device fragment pulled `UserDetails` - email, phone - into every refresh |
+| Email and pet names kept out of the logs | Entries were titled with the login email, which Home Assistant quotes in its warnings, and refresh warnings named the pet; logs end up in bug reports |
+| Error pages retried | An HTML error page from Fi's gateway at sign-in raised a JSON error that failed setup for good; it is now a connection error, so setup retries and polling keeps the last good data |
 | Rest clipped to the calendar period | Upstream read `restSummaryFeed`, which files a night under the day it began, so `Daily Sleep` showed `0` all morning while the app showed the night's hours |
 | Weekly and monthly sleep include the night across the period start | Fi counts a night whole in the week or month it began in, so the first morning of a period showed `0` sleep until the next evening |
 | Totals reset where Fi resets them | The period totals were `measurement`, so a day's `max` carried over the previous day's last value; they are `total` with Fi's period start as `last_reset` |
@@ -740,7 +751,7 @@ Bluetooth range.
 | `Connected To` reads as English | Upstream surfaced Fi's raw GraphQL `__typename`, so dashboards showed `ConnectedToUser`; it is now a translated enum |
 | Transient Fi failures ridden out | A single `502` from Fi's gateway took every entity to `unavailable`, and a failed pet request blanked every statistic to `unknown` |
 | Tracker written only when the fix changes | `TrackerEntity` forces every write of a non-polling entity, so each poll was a recorder row and `last_changed` never aged past the polling interval |
-| Sleep and Nap in whole minutes, the Day Phase bar kept out of the recorder | Fi counts sleep up with the clock and redraws its bars every minute, so each poll was a recorder row and each minute a fresh copy of the bar — none of it ever shown |
+| Sleep and Nap in whole minutes, the Day Phase bar kept out of the recorder | Fi counts sleep up with the clock and redraws its bars every minute, so each poll was a recorder row and each minute a fresh copy of the bar - none of it ever shown |
 
 ## Credits
 
@@ -752,5 +763,5 @@ Original integration by [@sbabcock23](https://github.com/sbabcock23), built on t
 [Apache-2.0](LICENSE), inherited from upstream and kept there: a fork cannot
 relicense the work it is derived from, only the modifications, and splitting the
 two would buy nothing. Every file under `custom_components/fitracking/` has been
-modified from the original, and most were rewritten outright — see [Differences
+modified from the original, and most were rewritten outright - see [Differences
 from upstream](#differences-from-upstream) for what changed and why.

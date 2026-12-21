@@ -37,6 +37,9 @@ class _Response:
         self._payload = payload
 
     async def json(self, content_type=None):
+        # A str is a raw body (an HTML error page) and parses like aiohttp's would.
+        if isinstance(self._payload, str):
+            return json.loads(self._payload)
         return self._payload
 
     async def __aenter__(self):
@@ -82,6 +85,25 @@ def _no_waiting():
     """The retry delays are real seconds; the test should not spend them."""
     with patch("custom_components.fitracking.api.client.asyncio.sleep"):
         yield
+
+
+HTML_PAGE = "<html><body>502 Bad Gateway</body></html>"
+
+
+@pytest.mark.parametrize("status", [200, 502])
+async def test_an_html_login_answer_is_a_connection_error(status):
+    """A gateway or CDN page in place of JSON must let setup retry, not crash it."""
+    client, _ = _client([(status, HTML_PAGE)])
+    with pytest.raises(FiConnectionError):
+        await client.async_login()
+
+
+async def test_an_html_graphql_answer_is_a_connection_error():
+    """Raised as FiConnectionError, the coordinator's stale grace covers it."""
+    client, session = _client([(200, HTML_PAGE)])
+    with pytest.raises(FiConnectionError, match="malformed"):
+        await client._async_graphql("query { x }")
+    assert len(session.calls) == 1
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])

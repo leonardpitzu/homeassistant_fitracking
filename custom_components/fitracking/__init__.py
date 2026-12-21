@@ -18,6 +18,7 @@ from .const import (
     CONF_USERNAME,
     DEFAULT_POLLING_RATE,
     DOMAIN,
+    ENTRY_TITLE,
     PLATFORMS,
 )
 
@@ -34,6 +35,8 @@ STALE_GRACE = timedelta(minutes=2)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: FiConfigEntry) -> bool:
+    _retitle_email_entry(hass, entry)
+
     # Fi authenticates with a cookie, so this entry gets its own jar rather
     # than sharing Home Assistant's pooled session.
     session = async_create_clientsession(hass)
@@ -55,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FiConfigEntry) -> bool:
 
     for pet in coordinator.data.pets:
         if pet.device is None:
-            LOGGER.warning("Skipping pet %s: no collar paired", pet.name)
+            LOGGER.warning("Skipping a pet with no collar paired")
 
     entry.runtime_data = coordinator
 
@@ -64,6 +67,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: FiConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
+
+
+def _retitle_email_entry(hass: HomeAssistant, entry: FiConfigEntry) -> None:
+    """Rename an entry still titled with its login email, as entries were
+    before 2.13.1. Done before signing in, so the first not-ready or rejected
+    sign-in warning already quotes the new title. A title the user chose stays."""
+    if entry.title.strip().lower() == entry.data[CONF_USERNAME].strip().lower():
+        hass.config_entries.async_update_entry(entry, title=ENTRY_TITLE)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: FiConfigEntry) -> None:
